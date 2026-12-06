@@ -1,8 +1,10 @@
 package com.akmalshb.callblocker;
 
+import android.Manifest;
 import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -15,12 +17,15 @@ import android.widget.ListView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_ROLE_CALL_SCREENING = 101;
+    private static final int REQUEST_PERMISSIONS = 102;
 
     private EditText edittextNum;
     private Button buttonAdd;
@@ -45,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, numList);
         listView.setAdapter(adapter);
 
+        checkRuntimePermissions();
         loadNumbers();
 
         buttonAdd.setOnClickListener(new View.OnClickListener() {
@@ -60,7 +66,7 @@ public class MainActivity extends AppCompatActivity {
                     saveNumbers();
                     adapter.notifyDataSetChanged();
                     edittextNum.setText("");
-                    Toast.makeText(MainActivity.this, "Qo'shildi", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Qo'shildi: " + cleanNum, Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(MainActivity.this, "Bu raqam allaqachon bor", Toast.LENGTH_SHORT).show();
                 }
@@ -81,9 +87,27 @@ public class MainActivity extends AppCompatActivity {
         buttonRole.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                checkRuntimePermissions();
                 requestCallScreeningRole();
             }
         });
+    }
+
+    private void checkRuntimePermissions() {
+        String[] perms = new String[]{
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.READ_CALL_LOG
+        };
+        boolean needRequest = false;
+        for (String p : perms) {
+            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) {
+                needRequest = true;
+                break;
+            }
+        }
+        if (needRequest) {
+            ActivityCompat.requestPermissions(this, perms, REQUEST_PERMISSIONS);
+        }
     }
 
     private void loadNumbers() {
