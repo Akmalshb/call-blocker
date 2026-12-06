@@ -1,9 +1,13 @@
 package com.akmalshb.callblocker;
 
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.telecom.Call;
 import android.telecom.CallScreeningService;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
@@ -19,8 +23,9 @@ public class CallBlockService extends CallScreeningService {
         }
 
         String incomingNumber = "";
-        if (callDetails.getHandle() != null && callDetails.getHandle().getSchemeSpecificPart() != null) {
-            incomingNumber = callDetails.getHandle().getSchemeSpecificPart().replaceAll("[^0-9]", "");
+        Uri handle = callDetails.getHandle();
+        if (handle != null && handle.getSchemeSpecificPart() != null) {
+            incomingNumber = handle.getSchemeSpecificPart().replaceAll("[^0-9]", "");
         }
 
         boolean shouldBlock = false;
@@ -30,13 +35,27 @@ public class CallBlockService extends CallScreeningService {
             if (!saved.isEmpty()) {
                 for (String item : saved.split(",")) {
                     String target = item.trim().replaceAll("[^0-9]", "");
-                    if (!target.isEmpty() && incomingNumber.endsWith(target)) {
-                        shouldBlock = true;
-                        break;
+                    if (!target.isEmpty()) {
+                        String normIncoming = incomingNumber.length() > 9
+                                ? incomingNumber.substring(incomingNumber.length() - 9)
+                                : incomingNumber;
+                        String normTarget = target.length() > 9
+                                ? target.substring(target.length() - 9)
+                                : target;
+                        if (incomingNumber.endsWith(target) || normIncoming.equals(normTarget)) {
+                            shouldBlock = true;
+                            break;
+                        }
                     }
                 }
             }
         }
+
+        final String debugMsg = "Kiruvchi: " + (incomingNumber.isEmpty() ? "Noma'lum" : incomingNumber)
+                + (shouldBlock ? " -> BLOKLANDI" : " -> O'TKAZILDI");
+        new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(getApplicationContext(), debugMsg, Toast.LENGTH_LONG).show()
+        );
 
         CallResponse.Builder response = new CallResponse.Builder();
         if (shouldBlock) {
