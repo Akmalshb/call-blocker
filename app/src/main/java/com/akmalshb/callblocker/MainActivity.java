@@ -1,8 +1,6 @@
 package com.akmalshb.callblocker;
 
 import android.Manifest;
-import android.app.role.RoleManager;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -24,7 +22,6 @@ import java.util.ArrayList;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final int REQUEST_ROLE_CALL_SCREENING = 101;
     private static final int REQUEST_PERMISSIONS = 102;
 
     private EditText edittextNum;
@@ -50,7 +47,7 @@ public class MainActivity extends AppCompatActivity {
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, numList);
         listView.setAdapter(adapter);
 
-        checkRuntimePermissions();
+        checkAndRequestPermissions();
         loadNumbers();
 
         buttonAdd.setOnClickListener(new View.OnClickListener() {
@@ -87,26 +84,28 @@ public class MainActivity extends AppCompatActivity {
         buttonRole.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                checkRuntimePermissions();
-                requestCallScreeningRole();
+                checkAndRequestPermissions();
+                Toast.makeText(MainActivity.this, "Ruxsatlar tekshirildi", Toast.LENGTH_SHORT).show();
             }
         });
     }
 
-    private void checkRuntimePermissions() {
-        String[] perms = new String[]{
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_CALL_LOG
-        };
-        boolean needRequest = false;
-        for (String p : perms) {
+    private void checkAndRequestPermissions() {
+        java.util.List<String> needed = new java.util.ArrayList<>();
+        needed.add(Manifest.permission.READ_PHONE_STATE);
+        needed.add(Manifest.permission.READ_CALL_LOG);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            needed.add(Manifest.permission.ANSWER_PHONE_CALLS);
+        }
+
+        java.util.List<String> toAsk = new java.util.ArrayList<>();
+        for (String p : needed) {
             if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) {
-                needRequest = true;
-                break;
+                toAsk.add(p);
             }
         }
-        if (needRequest) {
-            ActivityCompat.requestPermissions(this, perms, REQUEST_PERMISSIONS);
+        if (!toAsk.isEmpty()) {
+            ActivityCompat.requestPermissions(this, toAsk.toArray(new String[0]), REQUEST_PERMISSIONS);
         }
     }
 
@@ -126,21 +125,5 @@ public class MainActivity extends AppCompatActivity {
 
     private void saveNumbers() {
         prefs.edit().putString("numbers", TextUtils.join(",", numList)).apply();
-    }
-
-    private void requestCallScreeningRole() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            RoleManager roleManager = (RoleManager) getSystemService(ROLE_SERVICE);
-            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                if (!roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-                    Intent intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING);
-                    startActivityForResult(intent, REQUEST_ROLE_CALL_SCREENING);
-                } else {
-                    Toast.makeText(this, "Qo'ng'iroq bloklash allaqachon yoqilgan", Toast.LENGTH_SHORT).show();
-                }
-                return;
-            }
-        }
-        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
     }
 }
