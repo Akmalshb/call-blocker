@@ -12,18 +12,16 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true" />
-
-        <receiver
-            android:name=".SecretCodeReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.provider.Telephony.SECRET_CODE" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="android_secret_code"
-                    android:host="2255" />
+                    android:scheme="callblocker"
+                    android:host="open" />
             </intent-filter>
-        </receiver>
+        </activity>
 
         <service
             android:name=".CallBlockService"
