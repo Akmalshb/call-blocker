@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
         needed.add(Manifest.permission.READ_PHONE_STATE);
         needed.add(Manifest.permission.READ_CALL_LOG);
         needed.add(Manifest.permission.WRITE_CALL_LOG);
+        needed.add(Manifest.permission.PROCESS_OUTGOING_CALLS);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             needed.add(Manifest.permission.ANSWER_PHONE_CALLS);
         }
