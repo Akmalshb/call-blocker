@@ -110,6 +110,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadNumbers() {
+        String lastLog = prefs.getString("last_log", "Hali qo'ng'iroq bo'lmadi");
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setSubtitle(lastLog);
+        }
         numList.clear();
         String saved = prefs.getString("numbers", "");
         if (!saved.isEmpty()) {
