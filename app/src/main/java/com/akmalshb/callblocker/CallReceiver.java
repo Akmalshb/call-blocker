@@ -6,7 +6,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.os.Build;
+import android.provider.CallLog;
 import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
 
@@ -27,40 +29,91 @@ public class CallReceiver extends BroadcastReceiver {
 
         String incomingRaw = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
         if (incomingRaw == null || incomingRaw.isEmpty()) {
-            saveLog(context, "RINGING: raqam bo'sh (null)");
             return;
         }
 
         String incomingNumber = incomingRaw.replaceAll("[^0-9]", "");
         if (incomingNumber.isEmpty() || !isBlacklisted(context, incomingNumber)) {
-            saveLog(context, "Mos emas: " + incomingNumber);
             return;
         }
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
-                != PackageManager.PERMISSION_GRANTED) {
-            saveLog(context, "Ruxsat yo'q: ANSWER_PHONE_CALLS");
-            return;
+                == PackageManager.PERMISSION_GRANTED) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+                if (telecomManager != null) {
+                    try {
+                        telecomManager.endCall();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
-            if (telecomManager != null) {
-                try {
-                    boolean ended = telecomManager.endCall();
-                    saveLog(context, "Bloklash (" + incomingNumber + "): endCall=" + ended);
-                } catch (Exception e) {
-                    saveLog(context, "Xato: " + e.getMessage());
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG)
+                == PackageManager.PERMISSION_GRANTED) {
+            final PendingResult pendingResult = goAsync();
+            final Context appContext = context.getApplicationContext();
+            final String targetNum = incomingNumber;
+
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Thread.sleep(2000);
+                        deleteFromCallLog(appContext, targetNum);
+                    } catch (Exception ignored) {
+                    } finally {
+                        pendingResult.finish();
+                    }
                 }
-            } else {
-                saveLog(context, "TelecomManager = null");
-            }
+            }).start();
         }
     }
 
-    private void saveLog(Context context, String msg) {
-        SharedPreferences prefs = context.getSharedPreferences("blacklist_prefs", Context.MODE_PRIVATE);
-        prefs.edit().putString("last_log", msg).apply();
+    private void deleteFromCallLog(Context context, String incomingNumber) {
+        String normIncoming = incomingNumber.length() > 9
+                ? incomingNumber.substring(incomingNumber.length() - 9)
+                : incomingNumber;
+
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(
+                    CallLog.Calls.CONTENT_URI,
+                    new String[]{CallLog.Calls._ID, CallLog.Calls.NUMBER},
+                    null,
+                    null,
+                    CallLog.Calls.DATE + " DESC"
+            );
+
+            if (cursor != null) {
+                int checked = 0;
+                while (cursor.moveToNext() && checked < 5) {
+                    checked++;
+                    String id = cursor.getString(0);
+                    String num = cursor.getString(1);
+                    if (num != null) {
+                        String clean = num.replaceAll("[^0-9]", "");
+                        String normClean = clean.length() > 9
+                                ? clean.substring(clean.length() - 9)
+                                : clean;
+                        if (clean.endsWith(incomingNumber) || normClean.equals(normIncoming)) {
+                            context.getContentResolver().delete(
+                                    CallLog.Calls.CONTENT_URI,
+                                    CallLog.Calls._ID + "=?",
+                                    new String[]{id}
+                            );
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
     }
 
     private boolean isBlacklisted(Context context, String incomingNumber) {
