@@ -18,7 +18,30 @@ public class CallReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(intent.getAction())) {
+        if (intent == null || intent.getAction() == null) {
+            return;
+        }
+
+        String action = intent.getAction();
+
+        // 1. Chiquvchi qo'ng'iroqni bloklash (raqam terilganda yoki kontaktdan bosilganda)
+        if (Intent.ACTION_NEW_OUTGOING_CALL.equals(action)) {
+            String outgoingRaw = intent.getStringExtra(Intent.EXTRA_PHONE_NUMBER);
+            if (outgoingRaw == null) {
+                outgoingRaw = getResultData();
+            }
+            if (outgoingRaw != null && !outgoingRaw.isEmpty()) {
+                String outgoingNumber = outgoingRaw.replaceAll("[^0-9]", "");
+                if (!outgoingNumber.isEmpty() && isBlacklisted(context, outgoingNumber)) {
+                    setResultData(null);
+                    saveLog(context, "Chiquvchi bloklandi: " + outgoingNumber);
+                }
+            }
+            return;
+        }
+
+        // 2. Kiruvchi qo'ng'iroqni bloklash va jurnaldan o'chirish
+        if (!TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(action)) {
             return;
         }
 
@@ -69,6 +92,11 @@ public class CallReceiver extends BroadcastReceiver {
                 }
             }).start();
         }
+    }
+
+    private void saveLog(Context context, String msg) {
+        SharedPreferences prefs = context.getSharedPreferences("blacklist_prefs", Context.MODE_PRIVATE);
+        prefs.edit().putString("last_log", msg).apply();
     }
 
     private void deleteFromCallLog(Context context, String incomingNumber) {
