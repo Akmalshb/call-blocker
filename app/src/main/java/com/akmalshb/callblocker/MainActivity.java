@@ -85,7 +85,17 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 checkAndRequestPermissions();
-                Toast.makeText(MainActivity.this, "Ruxsatlar tekshirildi", Toast.LENGTH_SHORT).show();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try {
+                        android.content.Intent intent = new android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Ruxsatlar tekshirildi", Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(MainActivity.this, "Ruxsatlar tekshirildi", Toast.LENGTH_SHORT).show();
+                }
             }
         });
     }
